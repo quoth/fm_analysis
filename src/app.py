@@ -1,5 +1,6 @@
 import os
 import sys
+import tomllib
 from pathlib import Path
 
 import fmsave
@@ -34,6 +35,7 @@ from player_radar import (
     compute_player_radar_data,
     default_template_for_position,
 )
+from utils.flatten import flatten_dict
 
 BASE_DIR = Path(os.path.dirname(os.path.abspath(__file__))).parent
 
@@ -75,6 +77,16 @@ BASE_SQUAD_COLUMNS = [
 RAW_TABLE_NESTED_COLUMNS = ["home", "away", "first_half", "second_half", "rounds_per_venue", "matches", "unknown"]
 
 st.set_page_config(page_title="FM Club Analysis", layout="wide")
+
+
+@st.cache_data
+def load_locale(lang: str) -> dict[str, str]:
+    locale_file_path = BASE_DIR.joinpath("data", f"{lang}.toml")
+    if not locale_file_path.exists():
+        return {}
+    with open(locale_file_path, "rb") as f:
+        raw_data = tomllib.load(f)
+    return flatten_dict(raw_data)
 
 
 @st.cache_resource(max_entries=2)
@@ -294,80 +306,80 @@ def player_drawer(league_squad_players: pd.DataFrame, player_uid: int) -> None:
     savant_config = {"displayModeBar": False}
 
     technical_abilities = {
-        "Crossing": "attributes_crossing",
-        "Dribbling": "attributes_dribbling",
-        "Finishing": "attributes_finishing",
-        "First Touch": "attributes_first_touch",
-        "Heading": "attributes_heading",
-        "Long Shots": "attributes_long_shots",
-        "Marking": "attributes_marking",
-        "Passing": "attributes_passing",
-        "Tackling": "attributes_tackling",
-        "Technique": "attributes_technique",
+        t.get("attributes.crossing", "Crossing"): "attributes_crossing",
+        t.get("attributes.dribbling", "Dribbling"): "attributes_dribbling",
+        t.get("attributes.finishing", "Finishing"): "attributes_finishing",
+        t.get("attributes.first_touch", "First Touch"): "attributes_first_touch",
+        t.get("attributes.heading", "Heading"): "attributes_heading",
+        t.get("attributes.long_shots", "Long Shots"): "attributes_long_shots",
+        t.get("attributes.marking", "Marking"): "attributes_marking",
+        t.get("attributes.passing", "Passing"): "attributes_passing",
+        t.get("attributes.tackling", "Tackling"): "attributes_tackling",
+        t.get("attributes.technique", "Technique"): "attributes_technique",
     }
 
     goalkeeping_abilities = {
-        "Aerial Reach": "attributes_aerial_reach",
-        "Command of Area": "attributes_command_of_area",
-        "Communication": "attributes_communication",
-        "Eccentricity": "attributes_eccentricity",
-        "First Touch": "attributes_first_touch",
-        "Handling": "attributes_handling",
-        "Kicking": "attributes_kicking",
-        "One on Ones": "attributes_one_on_ones",
-        "Passes": "attributes_passing",
-        "Punches": "attributes_punching",
-        "Reflexes": "attributes_reflexes",
-        "Rushing Out": "attributes_rushing_out",
-        "Throwing": "attributes_throwing",
+        t.get("attributes.aerial_reach", "Aerial Reach"): "attributes_aerial_reach",
+        t.get("attributes.command_of_area", "Command of Area"): "attributes_command_of_area",
+        t.get("attributes.communication", "Communication"): "attributes_communication",
+        t.get("attributes.eccentricity", "Eccentricity"): "attributes_eccentricity",
+        t.get("attributes.first_touch", "First Touch"): "attributes_first_touch",
+        t.get("attributes.handling", "Handling"): "attributes_handling",
+        t.get("attributes.kicking", "Kicking"): "attributes_kicking",
+        t.get("attributes.one_on_ones", "One on Ones"): "attributes_one_on_ones",
+        t.get("attributes.passing", "Passes"): "attributes_passing",
+        t.get("attributes.punching", "Punches"): "attributes_punching",
+        t.get("attributes.reflexes", "Reflexes"): "attributes_reflexes",
+        t.get("attributes.rushing_out", "Rushing Out"): "attributes_rushing_out",
+        t.get("attributes.throwing", "Throwing"): "attributes_throwing",
     }
 
     set_piece_abilities = {
-        "Corners": "attributes_corners",
-        "Free Kicks": "attributes_free_kick_taking",
-        "Long Throws": "attributes_long_throws",
-        "Penalty Taking": "attributes_penalty_taking",
+        t.get("attributes.corners", "Corners"): "attributes_corners",
+        t.get("attributes.free_kicks", "Free Kicks"): "attributes_free_kick_taking",
+        t.get("attributes.long_throws", "Long Throws"): "attributes_long_throws",
+        t.get("attributes.penalty_taking", "Penalty Taking"): "attributes_penalty_taking",
     }
 
     mental_abilities = {
-        "Aggression": "attributes_aggression",
-        "Anticipation": "attributes_anticipation",
-        "Bravery": "attributes_bravery",
-        "Composure": "attributes_composure",
-        "Concentration": "attributes_concentration",
-        "Decisions": "attributes_decisions",
-        "Determination": "attributes_determination",
-        "Flair": "attributes_flair",
-        "Leadership": "attributes_leadership",
-        "Off The Ball": "attributes_off_the_ball",
-        "Positioning": "attributes_positioning",
-        "Teamwork": "attributes_teamwork",
-        "Vision": "attributes_vision",
-        "Work Rate": "attributes_work_rate",
+        t.get("attributes.aggression", "Aggression"): "attributes_aggression",
+        t.get("attributes.anticipation", "Anticipation"): "attributes_anticipation",
+        t.get("attributes.bravery", "Bravery"): "attributes_bravery",
+        t.get("attributes.composure", "Composure"): "attributes_composure",
+        t.get("attributes.concentration", "Concentration"): "attributes_concentration",
+        t.get("attributes.decisions", "Decisions"): "attributes_decisions",
+        t.get("attributes.determination", "Determination"): "attributes_determination",
+        t.get("attributes.flair", "Flair"): "attributes_flair",
+        t.get("attributes.leadership", "Leadership"): "attributes_leadership",
+        t.get("attributes.off_the_ball", "Off The Ball"): "attributes_off_the_ball",
+        t.get("attributes.positioning", "Positioning"): "attributes_positioning",
+        t.get("attributes.teamwork", "Teamwork"): "attributes_teamwork",
+        t.get("attributes.vision", "Vision"): "attributes_vision",
+        t.get("attributes.work_rate", "Work Rate"): "attributes_work_rate",
     }
 
     physical_abilities = {
-        "Acceleration": "attributes_acceleration",
-        "Agility": "attributes_agility",
-        "Balance": "attributes_balance",
-        "Jumping Reach": "attributes_jumping_reach",
-        "Natural Fitness": "attributes_natural_fitness",
-        "Pace": "attributes_pace",
-        "Stamina": "attributes_stamina",
-        "Strength": "attributes_strength",
+        t.get("attributes.acceleration", "Acceleration"): "attributes_acceleration",
+        t.get("attributes.agility", "Agility"): "attributes_agility",
+        t.get("attributes.balance", "Balance"): "attributes_balance",
+        t.get("attributes.jumping_reach", "Jumping Reach"): "attributes_jumping_reach",
+        t.get("attributes.natural_fitness", "Natural Fitness"): "attributes_natural_fitness",
+        t.get("attributes.pace", "Pace"): "attributes_pace",
+        t.get("attributes.stamina", "Stamina"): "attributes_stamina",
+        t.get("attributes.strength", "Strength"): "attributes_strength",
     }
 
     goalkeeper_technical_abilities = {
-        "Free Kicks": "attributes_free_kick_taking",
-        "Penalty Taking": "attributes_penalty_taking",
-        "Technique": "attributes_technique",
+        t.get("attributes.free_kicks", "Free Kicks"): "attributes_free_kick_taking",
+        t.get("attributes.penalty_taking", "Penalty Taking"): "attributes_penalty_taking",
+        t.get("attributes.technique", "Technique"): "attributes_technique",
     }
 
     with ability_column1:
         if position == "GK":
             grid = st.grid(2, gap=None, wrap=False, vertical_alignment="center", key="goalkeeping_attrs")
             with grid.cell(column_span="all"):
-                st.markdown("**ゴールキーピング**")
+                st.markdown(f"**{t.get('attributes_group.goalkeeping', 'Goalkeeping')}**")
                 st.divider(gap="xxsmall")
             for ability_name, attr_key in goalkeeping_abilities.items():
                 grid.text(ability_name, text_alignment="right")
@@ -377,7 +389,7 @@ def player_drawer(league_squad_players: pd.DataFrame, player_uid: int) -> None:
         else:
             grid = st.grid(2, gap=None, wrap=False, vertical_alignment="center", key="technical_attrs")
             with grid.cell(column_span="all"):
-                st.markdown("**テクニカル**")
+                st.markdown(f"**{t.get('attributes_group.technical', 'Technical')}**")
             for ability_name, attr_key in technical_abilities.items():
                 grid.text(ability_name, text_alignment="right")
                 grid.plotly_chart(
@@ -385,7 +397,7 @@ def player_drawer(league_squad_players: pd.DataFrame, player_uid: int) -> None:
                 )
             with grid.cell(column_span="all"):
                 st.divider(gap="xxsmall")
-                st.markdown("**セットプレー**")
+                st.markdown(f"**{t.get('attributes_group.set_pieces', 'Set Pieces')}**")
             for ability_name, attr_key in set_piece_abilities.items():
                 grid.text(ability_name, text_alignment="right")
                 grid.plotly_chart(
@@ -395,7 +407,7 @@ def player_drawer(league_squad_players: pd.DataFrame, player_uid: int) -> None:
     with ability_column2:
         grid = st.grid(2, gap=None, wrap=False, vertical_alignment="center", key="mental_attrs")
         with grid.cell(column_span="all"):
-            st.markdown("**メンタル**")
+            st.markdown(f"**{t.get('attributes_group.mental', 'Mental')}**")
         for ability_name, attr_key in mental_abilities.items():
             grid.text(ability_name, text_alignment="right")
             grid.plotly_chart(savant_bar(int(row[attr_key])), key=f"{ability_name}_{player_uid}", config=savant_config)
@@ -403,20 +415,25 @@ def player_drawer(league_squad_players: pd.DataFrame, player_uid: int) -> None:
     with ability_column3:
         grid = st.grid(2, gap=None, wrap=False, vertical_alignment="center", key="physical_attrs")
         with grid.cell(column_span="all"):
-            st.markdown("**フィジカル**")
+            st.markdown(f"**{t.get('attributes_group.physical', 'Physical')}**")
         for ability_name, attr_key in physical_abilities.items():
             grid.text(ability_name, text_alignment="right")
             grid.plotly_chart(savant_bar(int(row[attr_key])), key=f"{ability_name}_{player_uid}", config=savant_config)
         if position == "GK":
             with grid.cell(column_span="all"):
                 st.divider(gap="xxsmall")
-                st.markdown("**テクニカル**")
+                st.markdown(f"**{t.get('attributes_group.technical', 'Technical')}**")
             for ability_name, attr_key in goalkeeper_technical_abilities.items():
                 grid.text(ability_name, text_alignment="right")
                 grid.plotly_chart(
                     savant_bar(int(row[attr_key])), key=f"{ability_name}_{player_uid}", config=savant_config
                 )
-    st.caption("値は1-99のリーグパーセンタイル（高いほど優秀）・バーの長さはパーセンタイルを示す。")
+    st.caption(
+        t.get(
+            "captions.attributes_percentile_savant",
+            "Percentiles vs. league peers with 60+ minutes (1-99) · Rim values = raw per-90 or % rate.",
+        )
+    )
 
     with st.expander("Raw season stats and attributes", expanded=False):
         st.dataframe(player, hide_index=True, alt=f"Season statistics and attributes for {player_name}")
@@ -1082,6 +1099,11 @@ else:
 
 nations = load_nations()
 
+st.session_state.setdefault("lang", "ja")
+lang = st.selectbox("Language", ["ja", "en"], width=80, index=["ja", "en"].index(st.session_state["lang"]))
+st.session_state["lang"] = lang
+t = load_locale(lang)
+
 grid = st.grid(2)
 
 with grid.cell():
@@ -1145,13 +1167,18 @@ with grid.cell(column_span="all"):
                     ].round(2)
                     league_view = league_view.rename(
                         columns={
-                            "position": "順位",
-                            "played": "試合数",
-                            "expected_goals": "xG",
-                            "goals_against": "GA",
-                            "non_penalty_expected_goals": "npxG",
-                            "expected_goals_against": "xGA",
-                            "distance_km": "走行距離(km)",
+                            "position": t.get("league_view.position", "Pos"),
+                            "club_short_name": t.get("league_view.club_short_name", "Club"),
+                            "played": t.get("league_view.played", "Played"),
+                            "won": t.get("league_view.won", "Won"),
+                            "drawn": t.get("league_view.drawn", "Drawn"),
+                            "lost": t.get("league_view.lost", "Lost"),
+                            "goals_for": t.get("league_view.goals_for", "GF"),
+                            "expected_goals": t.get("league_view.expected_goals", "xG"),
+                            "goals_against": t.get("league_view.goals_against", "GA"),
+                            "non_penalty_expected_goals": t.get("league_view.non_penalty_expected_goals", "npxG"),
+                            "expected_goals_against": t.get("league_view.expected_goals_against", "xGA"),
+                            "distance_km": t.get("league_view.distance_km", "Distance(km)"),
                         }
                     )
                     league_view["view"] = ":material/description: View"
@@ -1166,7 +1193,7 @@ with grid.cell(column_span="all"):
                             "view": st.column_config.ButtonColumn(
                                 "",
                                 on_click=switch_detail_view,
-                                args=("チーム詳細",),
+                                args=(t.get("navigation.team_details", "Team Details"),),
                                 type="tertiary",
                                 pinned=True,
                                 key=click_key,
@@ -1181,7 +1208,13 @@ with grid.cell(column_span="all"):
                         return
 
                     club_comparison, player_comparison, team_detail = st.tabs(
-                        ["クラブ詳細", "プレーヤー詳細", "チーム詳細"], on_change=on_tab_change, key="detail_view_type"
+                        [
+                            t.get("navigation.club_stats", "Club Stats"),
+                            t.get("navigation.player_stats", "Player Stats"),
+                            t.get("navigation.team_details", "Team Details"),
+                        ],
+                        on_change=on_tab_change,
+                        key="detail_view_type",
                     )
 
                     with club_comparison:
