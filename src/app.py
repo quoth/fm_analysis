@@ -181,6 +181,20 @@ def load_league_bundle(
     if len(league_match_stats) < len(league_table) * 2:
         league_match_stats = pd.DataFrame()
 
+    if len(league_match_stats) > 0:
+        team_names = dict(zip(league_table["team_id"], league_table["club_short_name"], strict=True))
+        league_match_stats.insert(
+            league_match_stats.columns.get_loc("kick_off_time") + 1,
+            "opponent_team",
+            league_match_stats.apply(
+                lambda row: team_names.get(
+                    row["away_team_id"] if row["home_team_id"] == row["team_id"] else row["home_team_id"], "-"
+                ),
+                axis=1,
+            ),
+        )
+        league_match_stats = league_match_stats.drop(columns=["detailed_report", "players"])
+
     table_history = build_table_match_history(league_table)
     xg_history = build_xg_match_history(league_table, league_match_stats)
 
@@ -1043,7 +1057,10 @@ def team_view(team_id: int, league_matches: pd.DataFrame, league_squad_players: 
     st.subheader("Matches")
     if len(league_matches) > 0:
         club_match_data = league_matches.query(f"team_id == {team_id}")
-        st.dataframe(club_match_data, hide_index=True, alt="Match-by-match stats log for the selected club")
+        pos = club_match_data.columns.get_loc("date")
+        st.dataframe(
+            club_match_data.iloc[:, pos:], hide_index=True, alt="Match-by-match stats log for the selected club"
+        )
     else:
         st.info("Match stats are not available for the selected metrics in this competition.")
 
