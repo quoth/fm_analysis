@@ -150,6 +150,19 @@ def search_league_players(career_save, club_uid_list: list[int]) -> pd.DataFrame
     league_player_season_stats = pd.concat(seasons, ignore_index=True)
     league_players = pd.concat(squads, ignore_index=True)
     attributes = [col for col in league_players.columns.tolist() if col.startswith("attributes_")]
+    # Remove hidden attributes on Game UI
+    attributes = list(
+        set(attributes)
+        - set(
+            [
+                "attributes_dirtiness",
+                "attributes_important_matches",
+                "attributes_versatility",
+                "attributes_injury_proneness",
+                "attributes_consistency",
+            ]
+        )
+    )
     selected_columns = [
         "uid",
         "name",
