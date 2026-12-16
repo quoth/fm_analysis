@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 
 import fmsave
@@ -1053,7 +1054,15 @@ def reset_competition() -> None:
     st.session_state.pop("detail_view_type", None)
 
 
-fm_save_path = str(BASE_DIR.joinpath("data", "example_26_27.fm"))
+fm_save_path = None
+if sys.argv and len(sys.argv) > 1 and sys.argv[-1].endswith(".fm"):
+    fm_save_path = Path(sys.argv[-1])
+    if not fm_save_path.exists():
+        st.error(f"File not found: {fm_save_path}")
+        exit(1)
+else:
+    fm_save_path = str(BASE_DIR.joinpath("data", "example_26_27.fm"))
+
 nations = load_nations()
 
 grid = st.grid(2)
