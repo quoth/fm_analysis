@@ -73,138 +73,6 @@ def load_club_workspace(
     return club_info, squad_df, finances_df, injuries_df
 
 
-@st.dialog("Squad player details", position="right", width="large", icon=":material/sports_soccer:")
-def managed_player_drawer(squad_df: pd.DataFrame, player_uid: int, locale_map: dict[str, str]) -> None:
-    player = squad_df[squad_df["uid"] == player_uid]
-    if player.empty:
-        st.info("Player details are not available.")
-        return
-
-    row = player.iloc[0]
-    player_name = str(row["name"])
-    position = str(row["position"])
-    age_val = str(int(row["age"])) if pd.notna(row.get("age")) else "-"
-    rating_val = f"{float(row['average_rating']):.2f}" if pd.notna(row.get("average_rating")) else "-"
-    minutes_val = f"{int(row['minutes']):,}" if pd.notna(row.get("minutes")) else "0"
-    wage_val = format_currency(row.get("contract_wage"))
-    end_val = str(row["contract_end"]) if pd.notna(row.get("contract_end")) else "-"
-
-    st.markdown(f"### {player_name}")
-    st.caption(f"{row.get('team_group', '-')} · Contract until {end_val}")
-
-    m1, m2, m3, m4, m5 = st.columns(5)
-    m1.metric("Position", position, border=True, height="stretch")
-    m2.metric("Age", age_val, border=True, height="stretch")
-    m3.metric("Avg rating", rating_val, border=True, height="stretch")
-    m4.metric("Minutes", minutes_val, border=True, height="stretch")
-    m5.metric("Weekly wage", wage_val, border=True, height="stretch")
-
-    avail = row.get("available_positions")
-    if isinstance(avail, (list, tuple)) and avail:
-        st.markdown("**Available positions**: " + " / ".join(str(p) for p in avail))
-
-    savant_config = {"displayModeBar": False}
-    attr_col1, attr_col2, attr_col3 = st.columns(3)
-
-    technical_abilities = {
-        locale_map.get("attributes.crossing", "Crossing"): "attributes_crossing",
-        locale_map.get("attributes.dribbling", "Dribbling"): "attributes_dribbling",
-        locale_map.get("attributes.finishing", "Finishing"): "attributes_finishing",
-        locale_map.get("attributes.first_touch", "First Touch"): "attributes_first_touch",
-        locale_map.get("attributes.heading", "Heading"): "attributes_heading",
-        locale_map.get("attributes.long_shots", "Long Shots"): "attributes_long_shots",
-        locale_map.get("attributes.marking", "Marking"): "attributes_marking",
-        locale_map.get("attributes.passing", "Passing"): "attributes_passing",
-        locale_map.get("attributes.tackling", "Tackling"): "attributes_tackling",
-        locale_map.get("attributes.technique", "Technique"): "attributes_technique",
-    }
-    goalkeeping_abilities = {
-        locale_map.get("attributes.aerial_reach", "Aerial Reach"): "attributes_aerial_reach",
-        locale_map.get("attributes.command_of_area", "Command of Area"): "attributes_command_of_area",
-        locale_map.get("attributes.communication", "Communication"): "attributes_communication",
-        locale_map.get("attributes.eccentricity", "Eccentricity"): "attributes_eccentricity",
-        locale_map.get("attributes.handling", "Handling"): "attributes_handling",
-        locale_map.get("attributes.kicking", "Kicking"): "attributes_kicking",
-        locale_map.get("attributes.one_on_ones", "One on Ones"): "attributes_one_on_ones",
-        locale_map.get("attributes.punching", "Tendency to Punch"): "attributes_punching",
-        locale_map.get("attributes.reflexes", "Reflexes"): "attributes_reflexes",
-        locale_map.get("attributes.rushing_out", "Rushing Out"): "attributes_rushing_out",
-        locale_map.get("attributes.throwing", "Throwing"): "attributes_throwing",
-    }
-    mental_abilities = {
-        locale_map.get("attributes.aggression", "Aggression"): "attributes_aggression",
-        locale_map.get("attributes.anticipation", "Anticipation"): "attributes_anticipation",
-        locale_map.get("attributes.bravery", "Bravery"): "attributes_bravery",
-        locale_map.get("attributes.composure", "Composure"): "attributes_composure",
-        locale_map.get("attributes.concentration", "Concentration"): "attributes_concentration",
-        locale_map.get("attributes.decisions", "Decisions"): "attributes_decisions",
-        locale_map.get("attributes.determination", "Determination"): "attributes_determination",
-        locale_map.get("attributes.flair", "Flair"): "attributes_flair",
-        locale_map.get("attributes.leadership", "Leadership"): "attributes_leadership",
-        locale_map.get("attributes.off_the_ball", "Off The Ball"): "attributes_off_the_ball",
-        locale_map.get("attributes.positioning", "Positioning"): "attributes_positioning",
-        locale_map.get("attributes.teamwork", "Teamwork"): "attributes_teamwork",
-        locale_map.get("attributes.vision", "Vision"): "attributes_vision",
-        locale_map.get("attributes.work_rate", "Work Rate"): "attributes_work_rate",
-    }
-    physical_abilities = {
-        locale_map.get("attributes.acceleration", "Acceleration"): "attributes_acceleration",
-        locale_map.get("attributes.agility", "Agility"): "attributes_agility",
-        locale_map.get("attributes.balance", "Balance"): "attributes_balance",
-        locale_map.get("attributes.jumping_reach", "Jumping Reach"): "attributes_jumping_reach",
-        locale_map.get("attributes.natural_fitness", "Natural Fitness"): "attributes_natural_fitness",
-        locale_map.get("attributes.pace", "Pace"): "attributes_pace",
-        locale_map.get("attributes.stamina", "Stamina"): "attributes_stamina",
-        locale_map.get("attributes.strength", "Strength"): "attributes_strength",
-    }
-
-    def _render_attr_group(container, title: str, mapping: dict[str, str], grid_key: str) -> None:
-        available = {k: v for k, v in mapping.items() if v in player.columns and pd.notna(row.get(v))}
-        if not available:
-            return
-        with container:
-            grid = st.grid(2, gap=None, wrap=False, vertical_alignment="center", key=grid_key)
-            with grid.cell(column_span="all"):
-                st.markdown(f"**{title}**")
-            for label, attr_key in available.items():
-                grid.text(label, text_alignment="right")
-                grid.plotly_chart(
-                    savant_bar(int(row[attr_key])),
-                    key=f"mc_{grid_key}_{attr_key}_{player_uid}",
-                    config=savant_config,
-                    alt=f"{label} attribute rating {int(row[attr_key])} out of 20",
-                )
-
-    if position == "GK":
-        _render_attr_group(
-            attr_col1,
-            locale_map.get("attributes_group.goalkeeping", "Goalkeeping"),
-            goalkeeping_abilities,
-            "mc_gk_attrs",
-        )
-    else:
-        _render_attr_group(
-            attr_col1,
-            locale_map.get("attributes_group.technical", "Technical"),
-            technical_abilities,
-            "mc_tech_attrs",
-        )
-    _render_attr_group(
-        attr_col2, locale_map.get("attributes_group.mental", "Mental"), mental_abilities, "mc_ment_attrs"
-    )
-    _render_attr_group(
-        attr_col3, locale_map.get("attributes_group.physical", "Physical"), physical_abilities, "mc_phys_attrs"
-    )
-
-    with st.expander("Raw player profile and attributes", expanded=False):
-        raw_cols = [c for c in player.columns if not c.startswith(("raw_", "ability_"))]
-        st.dataframe(
-            translate_dataframe_columns(player[raw_cols], locale_map),
-            hide_index=True,
-            alt=f"Full squad record and attributes for {player_name}",
-        )
-
-
 fm_save_path = str(st.session_state["fm_save_path"])
 t = get_locale_map()
 
@@ -381,20 +249,11 @@ if tab_squad.open:
                 if c in filtered_squad.columns
             ]
             roster_df = filtered_squad[roster_cols].copy().round(2)
-            roster_df["view"] = ":material/side_navigation: View"
-            roster_click_key = f"mc_player_click_{selected_club_uid}"
             st.dataframe(
                 translate_dataframe_columns(roster_df, t),
-                column_config={
-                    "view": st.column_config.ButtonColumn("", type="tertiary", pinned=True, key=roster_click_key),
-                },
                 hide_index=True,
                 alt=f"{club_title} squad roster with contract and season performance stats",
             )
-            click = st.session_state.get(roster_click_key)
-            if click is not None:
-                clicked_uid = int(roster_df["uid"].iloc[click.row])
-                managed_player_drawer(squad_df, clicked_uid, t)
 
             c_left, c_right = st.columns([1.2, 1], gap="medium")
             with c_left.container(border=True, height="stretch"):
