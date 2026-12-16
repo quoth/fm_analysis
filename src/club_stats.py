@@ -276,18 +276,21 @@ def build_table_match_history(league_table: pd.DataFrame) -> pd.DataFrame:
             continue
         for match in matches:
             slot = match.get("slot")
-            if slot is None:
+            raw_gf = match.get("goals_for")
+            raw_ga = match.get("goals_against")
+            raw_pts = match.get("points")
+            if slot is None or raw_gf is None or raw_ga is None or raw_pts is None:
                 continue
-            gf = int(match.get("goals_for", 0))
-            ga = int(match.get("goals_against", 0))
-            pts = int(match.get("points", 0))
+            gf = int(raw_gf)
+            ga = int(raw_ga)
+            pts = int(raw_pts)
             rows.append(
                 {
                     "team_id": int(club.team_id),
                     "club_short_name": str(club.club_short_name),
                     "position": int(club.position),
                     "matchday": int(slot) + 1,
-                    "opponent": str(match.get("opponent_club_short_name", "")),
+                    "opponent": str(match.get("opponent_club_short_name") or ""),
                     "goals_for": gf,
                     "goals_against": ga,
                     "goal_diff": gf - ga,
