@@ -1,0 +1,38 @@
+nation_id	nation	competition_database_id	competition_name	tier	tier_name
+139	England	11	Premier League	1	Premier League
+139	England	12	Sky Bet Championship	2	Sky Bet Championship
+139	England	13	Sky Bet League One	3	Sky Bet League One
+139	England	14	Sky Bet League Two	4	Sky Bet League Two
+139	England	109201	National League	5	National League
+139	England	5123054	National League North	6	National League North/South
+139	England	5123055	National League South	6	National League North/South
+769	France	16	Ligue 1 McDonald's	1	Ligue 1 McDonald's
+769	France	17	Ligue 2 BKT	2	Ligue 2 BKT
+769	France	18	Ligue 3	3	Ligue 3
+769	France	19	National 1 Group A	4	National 1
+769	France	20	National 1 Group B	4	National 1
+769	France	21	National 1 Group C	4	National 1
+796	Spain	67	LaLiga	1	La Liga
+796	Spain	68	LaLiga Hypermotion	2	La Liga 2
+796	Spain	2000048844	Primera Federación Grupo I	3	Primera Federación
+796	Spain	2000048845	Primera Federación Grupo II	3	Primera Federación
+796	Spain	2000099903	Segunda Federación Grupo I	4	Segunda Federación
+796	Spain	2000099904	Segunda Federación Grupo II	4	Segunda Federación
+796	Spain	2000099905	Segunda Federación Grupo III	4	Segunda Federación
+796	Spain	2000099906	Segunda Federación Grupo IV	4	Segunda Federación
+796	Spain	2000099907	Segunda Federación Grupo V	4	Segunda Federación
+776	Italy	32	Serie A	1	Serie A
+776	Italy	33	Serie BKT	2	Serie B
+776	Italy	43127172	Serie C Girone A	3	Serie C
+776	Italy	43127173	Serie C Girone B	3	Serie C
+776	Italy	43127174	Serie C Girone C	3	Serie C
+771	Germany	22	Bundesliga	1	Bundesliga
+771	Germany	23	Bundesliga 2	2	Bundesliga 2
+771	Germany	35010926	3. Liga	3	3. Liga
+757	Belgium	1	Jupiler Pro League	1	Jupiler Pro League
+757	Belgium	2	Belgian Challenger Pro League	2	Challenger Pro League
+784	Netherlands	29	VriendenLoterij Eredivisie	1	Eredivisie
+784	Netherlands	30	Keuken Kampioen Divisie	2	Keuken Kampioen Divisie
+116	Japan	102428	J1	1	J1
+116	Japan	115424	J2	2	J2
+116	Japan	791180	J3	3	J3

@@ -1,0 +1,92 @@
+# Light data-analysis Streamlit theme
+# Clean alabaster/slate surfaces, analytical cobalt primary, crisp table chrome,
+# Inter + JetBrains Mono typography, and color-vision-friendly chart palettes.
+
+[theme]
+base = "light"
+primaryColor = "#1D4ED8"
+backgroundColor = "#F8FAFC"
+secondaryBackgroundColor = "#EEF2F7"
+codeBackgroundColor = "#EEF2F7"
+textColor = "#0F172A"
+linkColor = "#1D4ED8"
+borderColor = "#CBD5E1"
+codeTextColor = "#334155"
+
+blueColor = "#1D4ED8"
+greenColor = "#0F766E"
+redColor = "#DC2626"
+orangeColor = "#D97706"
+yellowColor = "#B45309"
+violetColor = "#6D28D9"
+grayColor = "#64748B"
+
+chartCategoricalColors = [
+    "#1D4ED8",
+    "#0F766E",
+    "#D97706",
+    "#DC2626",
+    "#6D28D9",
+    "#0284C7",
+    "#BE185D",
+    "#475569",
+]
+chartSequentialColors = [
+    "#EFF6FF",
+    "#DBEAFE",
+    "#BFDBFE",
+    "#93C5FD",
+    "#60A5FA",
+    "#3B82F6",
+    "#2563EB",
+    "#1D4ED8",
+    "#1E40AF",
+    "#1E3A8A",
+]
+chartDivergingColors = [
+    "#1E3A8A",
+    "#1D4ED8",
+    "#3B82F6",
+    "#93C5FD",
+    "#DBEAFE",
+    "#FEE2E2",
+    "#FCA5A5",
+    "#EF4444",
+    "#DC2626",
+    "#991B1B",
+]
+
+dataframeBorderColor = "#CBD5E1"
+dataframeHeaderBackgroundColor = "#E2E8F0"
+dataframeHeaderTextColor = "#0F172A"
+
+font = "'Inter':https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "'Inter':https://fonts.googleapis.com/css2?family=Inter:wght@600;700&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+baseFontSize = 14
+baseFontWeight = 400
+codeFontSize = "13px"
+headingFontSizes = ["26px", "20px", "17px", "15px", "14px", "12px"]
+headingFontWeights = [700, 650, 600, 600, 500, 500]
+metricValueFontSize = "1.75rem"
+metricValueFontWeight = 650
+
+baseRadius = "8px"
+buttonRadius = "6px"
+showWidgetBorder = true
+showSidebarBorder = true
+linkUnderline = false
+paddingTop = "0.75rem"
+paddingBottom = "2.5rem"
+
+[theme.sidebar]
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F1F5F9"
+codeBackgroundColor = "#E2E8F0"
+textColor = "#0F172A"
+codeTextColor = "#334155"
+borderColor = "#CBD5E1"
+primaryColor = "#1D4ED8"
+linkColor = "#1D4ED8"
+paddingTop = "0.75rem"
+paddingBottom = "1.5rem"
