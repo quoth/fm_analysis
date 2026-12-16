@@ -89,6 +89,44 @@ def load_locale(lang: str) -> dict[str, str]:
     return flatten_dict(raw_data)
 
 
+def _humanize_column(col: str) -> str:
+    clean = col.removeprefix("attributes_")
+    return clean.replace("_", " ").title()
+
+
+def translate_dataframe_columns(
+    df: pd.DataFrame,
+    locale_map: dict[str, str],
+    *,
+    prefix: str = "columns",
+) -> pd.DataFrame:
+    """Return a copy of ``df`` with localized column headers while avoiding duplicates."""
+    if df.empty and len(df.columns) == 0:
+        return df
+
+    rename_map: dict[str, str] = {}
+    used_names: set[str] = set()
+    for col in df.columns:
+        if col == "view":
+            used_names.add(col)
+            continue
+        label = locale_map.get(f"{prefix}.{col}") or locale_map.get(f"columns.{col}")
+        if label is None and col.startswith("attributes_"):
+            attr_key = col.removeprefix("attributes_")
+            label = locale_map.get(f"attributes.{attr_key}")
+        elif label is None:
+            label = locale_map.get(f"attributes.{col}")
+
+        candidate = label or _humanize_column(col)
+        if candidate in used_names:
+            candidate = col
+        used_names.add(candidate)
+        if candidate != col:
+            rename_map[col] = candidate
+
+    return df.rename(columns=rename_map) if rename_map else df
+
+
 @st.cache_resource(max_entries=2)
 def open_career_save(save_path: str):
     return fmsave.open(save_path)
@@ -349,7 +387,7 @@ def player_drawer(league_squad_players: pd.DataFrame, player_uid: int) -> None:
 
     set_piece_abilities = {
         t.get("attributes.corners", "Corners"): "attributes_corners",
-        t.get("attributes.free_kicks", "Free Kicks"): "attributes_free_kick_taking",
+        t.get("attributes.free_kick_taking", "Free Kicks"): "attributes_free_kick_taking",
         t.get("attributes.long_throws", "Long Throws"): "attributes_long_throws",
         t.get("attributes.penalty_taking", "Penalty Taking"): "attributes_penalty_taking",
     }
@@ -383,7 +421,7 @@ def player_drawer(league_squad_players: pd.DataFrame, player_uid: int) -> None:
     }
 
     goalkeeper_technical_abilities = {
-        t.get("attributes.free_kicks", "Free Kicks"): "attributes_free_kick_taking",
+        t.get("attributes.free_kick_taking", "Free Kick Taking"): "attributes_free_kick_taking",
         t.get("attributes.penalty_taking", "Penalty Taking"): "attributes_penalty_taking",
         t.get("attributes.technique", "Technique"): "attributes_technique",
     }
@@ -449,7 +487,11 @@ def player_drawer(league_squad_players: pd.DataFrame, player_uid: int) -> None:
     )
 
     with st.expander("Raw season stats and attributes", expanded=False):
-        st.dataframe(player, hide_index=True, alt=f"Season statistics and attributes for {player_name}")
+        st.dataframe(
+            translate_dataframe_columns(player, t),
+            hide_index=True,
+            alt=f"Season statistics and attributes for {player_name}",
+        )
 
 
 @st.fragment
@@ -1001,7 +1043,7 @@ def player_comparison_panel(league_squad_players: pd.DataFrame, competition_id: 
 
     pcomp_click_key = f"pcomp_player_view_{competition_id}"
     st.dataframe(
-        table_df,
+        translate_dataframe_columns(table_df, t),
         column_config={
             "view": st.column_config.ButtonColumn("", type="tertiary", pinned=True, key=pcomp_click_key),
         },
@@ -1034,7 +1076,7 @@ def team_view(team_id: int, league_matches: pd.DataFrame, league_squad_players: 
     team_goalkeepers["view"] = ":material/side_navigation: View"
     gk_key = f"goal_keeper_view_{competition_id}"
     st.dataframe(
-        team_goalkeepers,
+        translate_dataframe_columns(team_goalkeepers, t),
         column_config={
             "view": st.column_config.ButtonColumn("", type="tertiary", pinned=True, key=gk_key),
         },
@@ -1075,7 +1117,7 @@ def team_view(team_id: int, league_matches: pd.DataFrame, league_squad_players: 
     team_field_players["view"] = ":material/side_navigation: View"
     fp_key = f"field_player_view_{competition_id}"
     st.dataframe(
-        team_field_players,
+        translate_dataframe_columns(team_field_players, t),
         column_config={
             "view": st.column_config.ButtonColumn("", type="tertiary", pinned=True, key=fp_key),
         },
@@ -1089,7 +1131,9 @@ def team_view(team_id: int, league_matches: pd.DataFrame, league_squad_players: 
         club_match_data = league_matches.query(f"team_id == {team_id}")
         pos = club_match_data.columns.get_loc("date")
         st.dataframe(
-            club_match_data.iloc[:, pos:], hide_index=True, alt="Match-by-match stats log for the selected club"
+            translate_dataframe_columns(club_match_data.iloc[:, pos:], t),
+            hide_index=True,
+            alt="Match-by-match stats log for the selected club",
         )
     else:
         st.info("Match stats are not available for the selected metrics in this competition.")
@@ -1191,6 +1235,7 @@ with grid.cell(column_span="all"):
                             "won": t.get("league_view.won", "Won"),
                             "drawn": t.get("league_view.drawn", "Drawn"),
                             "lost": t.get("league_view.lost", "Lost"),
+                            "points": t.get("league_view.points", "Points"),
                             "goals_for": t.get("league_view.goals_for", "GF"),
                             "expected_goals": t.get("league_view.expected_goals", "xG"),
                             "goals_against": t.get("league_view.goals_against", "GA"),
