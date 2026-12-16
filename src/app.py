@@ -1178,9 +1178,14 @@ with grid.cell(column_span="all"):
                             "distance_km",
                         ]
                     ].round(2)
+                    league_view.insert(
+                        league_view.columns.get_loc("goals_against") + 1,
+                        "goal_difference",
+                        league_view["goals_for"] - league_view["goals_against"],
+                    )
                     league_view = league_view.rename(
                         columns={
-                            "position": t.get("league_view.position", "Pos"),
+                            "position": t.get("league_view.position", "Position"),
                             "club_short_name": t.get("league_view.club_short_name", "Club"),
                             "played": t.get("league_view.played", "Played"),
                             "won": t.get("league_view.won", "Won"),
@@ -1189,6 +1194,7 @@ with grid.cell(column_span="all"):
                             "goals_for": t.get("league_view.goals_for", "GF"),
                             "expected_goals": t.get("league_view.expected_goals", "xG"),
                             "goals_against": t.get("league_view.goals_against", "GA"),
+                            "goal_difference": t.get("league_view.goal_difference", "GD"),
                             "non_penalty_expected_goals": t.get("league_view.non_penalty_expected_goals", "npxG"),
                             "expected_goals_against": t.get("league_view.expected_goals_against", "xGA"),
                             "distance_km": t.get("league_view.distance_km", "Distance(km)"),
