@@ -44,14 +44,15 @@ POSITION_GROUPS: dict[str, tuple[str, ...]] = {
     "All outfield": ("DC", "DR", "DL", "WBR", "WBL", "DM", "MR", "MC", "ML", "AMR", "AMC", "AML", "STC"),
     "DF (Center backs)": ("DC",),
     "SB (Fullbacks / Wingbacks)": ("DR", "DL", "WBR", "WBL"),
-    "MF (Central / Defensive mids)": ("MC", "DM"),
+    "DM (Defensive mids)": ("DM",),
+    "CM (Central mids)": ("MC",),
     "AM (Attacking mids)": ("AMC",),
     "WG (Wingers)": ("AML", "AMR", "ML", "MR"),
     "FW (Strikers)": ("STC",),
     "GK (Goalkeepers)": ("GK",),
 }
 
-POSITION_COLOR_ORDER: tuple[str, ...] = ("GK", "DF", "SB", "MF", "WG", "AM", "FW")
+POSITION_COLOR_ORDER: tuple[str, ...] = ("GK", "DF", "SB", "DM", "CM", "WG", "AM", "FW")
 
 POSITION_BUCKET_MAP: dict[str, str] = {
     "GK": "GK",
@@ -60,8 +61,8 @@ POSITION_BUCKET_MAP: dict[str, str] = {
     "DL": "SB",
     "WBR": "SB",
     "WBL": "SB",
-    "DM": "MF",
-    "MC": "MF",
+    "DM": "DM",
+    "MC": "CM",
     "ML": "WG",
     "MR": "WG",
     "AML": "WG",
@@ -391,7 +392,7 @@ def build_player_style_scatter_figure(
     plot_df["x_display"] = plot_df[x_meta.column].apply(x_meta.format_value)
     plot_df["y_display"] = plot_df[y_meta.column].apply(y_meta.format_value)
     plot_df["rating_display"] = plot_df["average_rating"].apply(lambda v: f"{v:.2f}" if pd.notna(v) else "-")
-    plot_df["pos_bucket"] = plot_df["position"].map(POSITION_BUCKET_MAP).fillna("MF")
+    plot_df["pos_bucket"] = plot_df["position"].map(POSITION_BUCKET_MAP).fillna("CM")
 
     if use_size and size_meta is not None:
         plot_df["size_display"] = plot_df[size_meta.column].apply(size_meta.format_value)

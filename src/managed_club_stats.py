@@ -95,7 +95,7 @@ def prepare_managed_squad(players_df: pd.DataFrame, season_stats_df: pd.DataFram
         _extract_available_positions(n, a)
         for n, a in zip(df["natural_positions"], df["accomplished_positions"], strict=True)
     ]
-    df["pos_bucket"] = df["position"].map(POSITION_BUCKET_MAP).fillna("MF")
+    df["pos_bucket"] = df["position"].map(POSITION_BUCKET_MAP).fillna("CM")
     df["pos_order"] = df["position"].map(POSITION_ORDER).fillna(99)
 
     for col in ("contract_wage", "transfer_value", "age", "height_cm"):
