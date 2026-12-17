@@ -202,7 +202,7 @@ def player_drawer(league_squad_players: pd.DataFrame, player_uid: int) -> None:
     age_label = str(int(row["age"])) if pd.notna(row.get("age")) else "-"
     rating_label = f"{float(row['average_rating']):.2f}" if pd.notna(row.get("average_rating")) else "-"
 
-    st.markdown(f"### {player_name} ({team_name})")
+    st.markdown(f"# {player_name} ({team_name})")
     st.caption("Player profile")
     p1, p2, p3, p4, p5 = st.columns(5)
     p1.metric("Position", position, border=True, height="stretch")
