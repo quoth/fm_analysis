@@ -695,6 +695,7 @@ def build_injury_swimlane_figure(
     injuries_df: pd.DataFrame,
     *,
     max_players: int | None = 15,
+    include_club: bool = False,
 ) -> tuple[go.Figure | None, str]:
     """Build a Plotly Swimlane Event Timeline of per-player injury onset dates, severity, and cause."""
     df = _clean_injury_history(injuries_df)
@@ -724,28 +725,53 @@ def build_injury_swimlane_figure(
     )
     df["date_disp"] = df["event_date"].dt.strftime("%Y-%m-%d")
 
+    club_col = (
+        "club_short_name"
+        if "club_short_name" in df.columns and df["club_short_name"].notna().any()
+        else ("club_name" if "club_name" in df.columns and df["club_name"].notna().any() else None)
+    )
+    show_club = include_club and club_col is not None
+    if show_club and club_col is not None:
+        df["club_disp"] = df[club_col].fillna("-").astype(str)
+        df["lane_key"] = df["player_name"].astype(str) + " · " + df["club_disp"]
+    else:
+        df["club_disp"] = df[club_col].fillna("-").astype(str) if club_col is not None else ""
+        df["lane_key"] = df["player_name"].astype(str)
+
     player_summary = (
-        df.groupby("player_name", as_index=False)
-        .agg(cases=("event_date", "size"), sev_sum=("sev_weight", "sum"), latest=("event_date", "max"))
+        df.groupby("lane_key", as_index=False)
+        .agg(
+            player_name=("player_name", "first"),
+            cases=("event_date", "size"),
+            sev_sum=("sev_weight", "sum"),
+            latest=("event_date", "max"),
+        )
         .sort_values(["cases", "sev_sum", "latest"], ascending=[False, False, False])
     )
     if max_players is not None:
         player_summary = player_summary.head(max_players)
 
-    ordered_players = player_summary["player_name"].tolist()
-    count_map = dict(zip(player_summary["player_name"], player_summary["cases"], strict=True))
-    label_map = {name: f"{name} ({int(count_map[name])})" for name in ordered_players}
-    ordered_labels = [label_map[name] for name in ordered_players]
+    ordered_keys = player_summary["lane_key"].tolist()
+    count_map = dict(zip(player_summary["lane_key"], player_summary["cases"], strict=True))
+    label_map = {lane_key: f"{lane_key} ({int(count_map[lane_key])})" for lane_key in ordered_keys}
+    ordered_labels = [label_map[lane_key] for lane_key in ordered_keys]
 
-    plot_df = df[df["player_name"].isin(ordered_players)].copy()
-    plot_df["y_label"] = plot_df["player_name"].map(label_map)
+    plot_df = df[df["lane_key"].isin(ordered_keys)].copy()
+    plot_df["y_label"] = plot_df["lane_key"].map(label_map)
 
     fig = go.Figure()
-    hover_template = (
-        "<b>%{customdata[0]}</b><br>"
-        "Date: <b>%{customdata[1]}</b><br>"
-        "Cause: %{customdata[2]} · Severity: <b>%{customdata[3]}</b><extra></extra>"
-    )
+    if show_club:
+        hover_template = (
+            "<b>%{customdata[0]}</b> (%{customdata[4]})<br>"
+            "Date: <b>%{customdata[1]}</b><br>"
+            "Cause: %{customdata[2]} · Severity: <b>%{customdata[3]}</b><extra></extra>"
+        )
+    else:
+        hover_template = (
+            "<b>%{customdata[0]}</b><br>"
+            "Date: <b>%{customdata[1]}</b><br>"
+            "Cause: %{customdata[2]} · Severity: <b>%{customdata[3]}</b><extra></extra>"
+        )
 
     # Order legend from Major -> Slight, Match -> Training
     sev_order = list(INJURY_SEVERITY_STYLES.keys())
@@ -768,7 +794,7 @@ def build_injury_swimlane_figure(
                     y=sub["y_label"],
                     mode="markers",
                     name=f"{sev_cfg['label']} · {cause_cfg['label']}",
-                    customdata=sub[["player_name", "date_disp", "cause_label", "sev_label"]].to_numpy(),
+                    customdata=sub[["player_name", "date_disp", "cause_label", "sev_label", "club_disp"]].to_numpy(),
                     hovertemplate=hover_template,
                     marker=dict(
                         symbol=cause_cfg["symbol"],
@@ -782,7 +808,7 @@ def build_injury_swimlane_figure(
 
     fig.update_layout(
         height=max(300, 90 + 28 * len(ordered_labels)),
-        margin=dict(l=170, r=24, t=48, b=46),
+        margin=dict(l=215 if show_club else 170, r=24, t=48, b=46),
         showlegend=True,
         legend=dict(
             orientation="h",
@@ -804,11 +830,11 @@ def build_injury_swimlane_figure(
         hovermode="closest",
     )
 
-    top_player = ordered_players[0]
-    top_count = int(count_map[top_player])
+    top_key = ordered_keys[0]
+    top_count = int(count_map[top_key])
     alt = (
-        f"Swimlane injury timeline across {len(ordered_players)} players ({len(plot_df)} injuries); "
-        f"{top_player} has the most injuries ({top_count})"
+        f"Swimlane injury timeline across {len(ordered_keys)} players ({len(plot_df)} injuries); "
+        f"{top_key} has the most injuries ({top_count})"
     )
     return fig, alt
 

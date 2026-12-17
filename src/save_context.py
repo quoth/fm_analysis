@@ -50,6 +50,20 @@ BASE_SQUAD_COLUMNS = [
 
 RAW_TABLE_NESTED_COLUMNS = ["home", "away", "first_half", "second_half", "rounds_per_venue", "matches", "unknown"]
 
+INJURY_KEEP_COLUMNS = [
+    "kind",
+    "player_uid",
+    "player_name",
+    "date",
+    "team_id",
+    "club_uid",
+    "club_name",
+    "team_slot",
+    "type_name",
+    "cause",
+    "severity",
+]
+
 
 def resolve_save_path() -> Path:
     """Resolve the active .fm save path from CLI args or the bundled sample save."""
@@ -61,6 +75,17 @@ def resolve_save_path() -> Path:
 @st.cache_resource(max_entries=2)
 def open_career_save(save_path: str):
     return fmsave.open(save_path)
+
+
+@st.cache_data(max_entries=4, show_spinner="Loading injury records...")
+def load_all_injuries_df(save_path: str) -> pd.DataFrame:
+    """Load and cache all injury records from the save once for fast per-club and per-league filtering."""
+    career_save = open_career_save(save_path)
+    injuries = career_save.injuries().to_pandas()
+    if injuries.empty:
+        return pd.DataFrame()
+    cols = [c for c in INJURY_KEEP_COLUMNS if c in injuries.columns]
+    return injuries[cols].copy()
 
 
 @st.cache_data(max_entries=8)
