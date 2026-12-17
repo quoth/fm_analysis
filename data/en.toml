@@ -113,7 +113,6 @@ substitute_appearances = "Subs"
 minutes = "Min"
 rated_appearances = "Rated Apps"
 average_rating = "Avg Rating"
-player_of_the_match = "PoM"
 goals = "Goals"
 assists = "Assists"
 yellow_cards = "Yellow"
@@ -264,3 +263,4 @@ total_expenditure = "Total Expenditure"
 
 [captions]
 attributes_percentile_savant = "Values show 1-99 league percentiles (higher is better) · Bar length shows percentile."
+season_report_caption = "The season report summarizes the abilities and performance statistics of your managed club. It can also be used as data to pass to AI, etc."

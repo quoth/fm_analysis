@@ -47,7 +47,7 @@ def load_club_workspace(
     save_path: str,
     club_uid: int,
     stats_kind: str,
-) -> tuple[dict[str, object], pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+) -> tuple[dict[str, object], pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     career_save = open_career_save(save_path)
 
     club_rows = career_save.clubs().where(uid=club_uid).to_pandas()
@@ -72,7 +72,7 @@ def load_club_workspace(
     finances_df = career_save.finances().where(club_uid=club_uid).to_pandas()
     injuries_df = career_save.injuries().where(club_uid=club_uid).to_pandas()
 
-    return club_info, squad_df, finances_df, injuries_df
+    return club_info, squad_df, finances_df, injuries_df, season_stats_df
 
 
 fm_save_path = str(st.session_state["fm_save_path"])
@@ -135,7 +135,7 @@ stats_scope = (
     or "Overall"
 )
 
-club_info, squad_df, finances_df, injuries_df = load_club_workspace(
+club_info, squad_df, finances_df, injuries_df, season_stats_df = load_club_workspace(
     save_path=fm_save_path,
     club_uid=int(selected_club_uid),
     stats_kind=stats_scope,
@@ -214,8 +214,8 @@ if selected_buckets:
     filtered_squad = filtered_squad[filtered_squad["pos_bucket"].isin(selected_buckets)]
 filtered_squad = filtered_squad.reset_index(drop=True)
 
-tab_squad, tab_contracts, tab_fin_inj = st.tabs(
-    ["Squad & Performance", "Contracts & Wages", "Finances & Injuries"],
+tab_squad, tab_contracts, tab_fin_inj, tab_report = st.tabs(
+    ["Squad & Performance", "Contracts & Wages", "Finances & Injuries", "Season Squad Report"],
     on_change="rerun",
 )
 
@@ -502,3 +502,92 @@ if tab_fin_inj.open:
                         hide_index=True,
                         alt=f"{club_title} player injury records",
                     )
+
+if tab_report.open:
+    with tab_report:
+        st.caption(
+            t.get(
+                "captions.season_report_caption",
+                (
+                    "The season report summarizes the abilities and performance statistics of your managed club."
+                    " It can also be used as data to pass to AI, etc."
+                ),
+            )
+        )
+        report_cols = [
+            c
+            for c in [
+                "uid",
+                "name",
+                "position",
+                "team_group",
+                "age",
+                "height_cm",
+                "contract_squad_status",
+                "contract_wage",
+                "contract_end",
+                "transfer_value",
+                "morale",
+                "on_loan",
+                "starts",
+                "substitute_appearances",
+                "minutes",
+                "goals",
+                "assists",
+                "expected_goals",
+                "expected_assists",
+                "average_rating",
+            ]
+            if c in filtered_squad.columns
+        ]
+        # Include attribute columns only when the squad is from your managed club
+        if len(managed_df) == 1:
+            attributes = [col for col in filtered_squad.columns.tolist() if col.startswith("attributes_")]
+            # Remove hidden attributes on Game UI
+            attributes = list(
+                set(attributes)
+                - set(
+                    [
+                        "attributes_dirtiness",
+                        "attributes_important_matches",
+                        "attributes_versatility",
+                        "attributes_injury_proneness",
+                        "attributes_consistency",
+                    ]
+                )
+            )
+            report_cols.extend(attributes)
+
+        report_df = filtered_squad[report_cols].copy().round(2)
+        report_df = report_df.merge(
+            season_stats_df, how="left", left_on="uid", right_on="player_uid", suffixes=("", "_season"), validate="1:1"
+        )
+        report_df = report_df.drop(
+            columns=[
+                "uid",
+                "player_uid",
+                "morale",
+                "team_slot",
+                "club_name",
+                "club_short_name",
+                "club_uid",
+                "starts_season",
+                "substitute_appearances_season",
+                "minutes_season",
+                "average_rating_season",
+                "kind",
+                "team_id",
+                "rated_appearances_season",
+                "goals_season",
+                "assists_season",
+                "expected_goals_season",
+                "expected_assists_season",
+            ],
+            errors="ignore",
+        )
+
+        st.dataframe(
+            translate_dataframe_columns(report_df, t),
+            hide_index=True,
+            alt=f"{club_title} season squad report with contract and performance stats",
+        )

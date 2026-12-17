@@ -264,3 +264,4 @@ total_expenditure = "総支出"
 
 [captions]
 attributes_percentile_savant = "値は1-99のリーグパーセンタイル（高いほど優秀）・バーの長さはパーセンタイルを示す。"
+season_report_caption = "シーズンレポートは、所属チームの能力とパフォーマンス統計をまとめたものです。テーブル右上のCSV出力機能を使って、AI等に渡すデータとしても活用できます。"
