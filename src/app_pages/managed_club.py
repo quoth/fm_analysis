@@ -15,7 +15,7 @@ from managed_club_stats import (
     prepare_managed_squad,
 )
 from player_comparison import POSITION_COLOR_ORDER
-from save_context import get_locale_map, open_career_save, translate_dataframe_columns
+from save_context import get_locale_map, load_all_injuries_df, open_career_save, translate_dataframe_columns
 
 
 @st.cache_data(max_entries=8, show_spinner="Loading managed clubs...")
@@ -70,7 +70,11 @@ def load_club_workspace(
     squad_df = prepare_managed_squad(players_df, season_stats_df)
 
     finances_df = career_save.finances().where(club_uid=club_uid).to_pandas()
-    injuries_df = career_save.injuries().where(club_uid=club_uid).to_pandas()
+    all_injuries_df = load_all_injuries_df(save_path)
+    if not all_injuries_df.empty and "club_uid" in all_injuries_df.columns:
+        injuries_df = all_injuries_df[all_injuries_df["club_uid"] == club_uid].reset_index(drop=True)
+    else:
+        injuries_df = pd.DataFrame()
 
     return club_info, squad_df, finances_df, injuries_df, season_stats_df
 

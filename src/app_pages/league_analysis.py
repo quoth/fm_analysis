@@ -15,6 +15,10 @@ from club_stats import (
     compute_club_percentiles,
 )
 from components.simple_savant_percentile import savant_bar
+from managed_club_stats import (
+    build_injury_summary_table,
+    build_injury_swimlane_figure,
+)
 from player_comparison import (
     OVERVIEW_PRESET_KEYS,
     PLAYER_METRICS,
@@ -36,6 +40,7 @@ from save_context import (
     POSITION_ORDER,
     RAW_TABLE_NESTED_COLUMNS,
     get_locale_map,
+    load_all_injuries_df,
     open_career_save,
     translate_dataframe_columns,
 )
@@ -962,8 +967,166 @@ def player_comparison_panel(league_squad_players: pd.DataFrame, competition_id: 
     open_clicked_player(league_squad_players=league_squad_players, table=table_df, key=pcomp_click_key)
 
 
+def filter_league_injuries(save_path: str, club_stats: pd.DataFrame) -> pd.DataFrame:
+    """Filter cached save injuries to clubs in the active league and attach short club names."""
+    all_injuries = load_all_injuries_df(save_path)
+    if all_injuries.empty or club_stats.empty or "club_uid" not in all_injuries.columns:
+        return pd.DataFrame()
+
+    club_uid_set = set(club_stats["club_uid"].dropna().astype(int).tolist())
+    league_inj = all_injuries[all_injuries["club_uid"].isin(club_uid_set)].copy()
+    if league_inj.empty:
+        return pd.DataFrame()
+
+    short_name_map = dict(zip(club_stats["club_uid"].astype(int), club_stats["club_short_name"], strict=True))
+    league_inj["club_short_name"] = league_inj["club_uid"].astype(int).map(short_name_map)
+    if "team_slot" in league_inj.columns:
+        league_inj["team_group"] = league_inj["team_slot"].apply(
+            lambda v: "First team" if pd.notna(v) and int(v) == 0 else "Reserves / Youth"
+        )
+    else:
+        league_inj["team_group"] = "First team"
+    return league_inj.reset_index(drop=True)
+
+
+def _render_injury_timeline_and_tables(
+    scoped_injuries: pd.DataFrame,
+    *,
+    subject_label: str,
+    max_players: int | None,
+    include_club: bool,
+    chart_key: str,
+) -> None:
+    """Render the Swimlane Event Timeline, counted summary table, and event log (no finances)."""
+    swim_fig, swim_alt = build_injury_swimlane_figure(
+        scoped_injuries,
+        max_players=max_players,
+        include_club=include_club,
+    )
+    if swim_fig is not None:
+        st.plotly_chart(
+            swim_fig,
+            width="stretch",
+            theme="streamlit",
+            config={"displaylogo": False, "scrollZoom": False},
+            key=chart_key,
+            alt=swim_alt,
+        )
+        st.caption(
+            "Circle = Training · Diamond = Match · Color & marker size = severity (Slight -> Major). "
+            "Save injury history spans a rolling ~2-year window."
+        )
+    else:
+        st.info("No timestamped injury records match the selected filters.")
+
+    sum_col, log_col = st.columns([1, 1.5], gap="medium")
+    with sum_col:
+        st.markdown("##### Counted summary")
+        summary_df = build_injury_summary_table(scoped_injuries)
+        if not summary_df.empty:
+            st.dataframe(
+                translate_dataframe_columns(summary_df, t),
+                hide_index=True,
+                alt=f"{subject_label} injury counts grouped by cause and severity",
+            )
+        else:
+            st.info("No summary counts available.")
+
+    with log_col:
+        st.markdown("##### Injury event log")
+        candidate_cols = (
+            ["date", "club_short_name", "player_name", "type_name", "cause", "severity"]
+            if include_club
+            else ["date", "player_name", "type_name", "cause", "severity"]
+        )
+        inj_cols = [c for c in candidate_cols if c in scoped_injuries.columns and scoped_injuries[c].notna().any()]
+        if inj_cols:
+            inj_table = (
+                scoped_injuries[inj_cols].sort_values("date", ascending=False)
+                if "date" in inj_cols
+                else scoped_injuries[inj_cols]
+            )
+            st.dataframe(
+                translate_dataframe_columns(inj_table, t),
+                hide_index=True,
+                alt=f"{subject_label} player injury records",
+            )
+        else:
+            st.info("No injury events match the selected filters.")
+
+
 @st.fragment
-def team_view(team_id: int, league_matches: pd.DataFrame, league_squad_players: pd.DataFrame, competition_id: int):
+def league_injuries_panel(
+    club_stats: pd.DataFrame,
+    save_path: str,
+    competition_name: str,
+    competition_id: int,
+) -> None:
+    st.subheader(":material/personal_injury: League injury timeline & summary")
+    league_injuries = filter_league_injuries(save_path=save_path, club_stats=club_stats)
+    if league_injuries.empty:
+        st.info("No injury records found for clubs in this competition.")
+        return
+
+    with st.container(border=True):
+        c1, c2, c3 = st.columns([1.2, 1.25, 0.95], vertical_alignment="bottom")
+        club_options = ["All clubs"] + club_stats["club_short_name"].tolist()
+        with c1:
+            selected_club = st.selectbox(
+                "Club",
+                options=club_options,
+                index=0,
+                key=f"lg_inj_club_{competition_id}",
+            )
+        with c2:
+            team_scope = (
+                st.segmented_control(
+                    "Squad group",
+                    options=["First team", "Reserves / Youth", "All teams"],
+                    default="First team",
+                    key=f"lg_inj_scope_{competition_id}",
+                )
+                or "First team"
+            )
+        with c3:
+            top_players_choice = (
+                st.segmented_control(
+                    "Players shown",
+                    options=["Top 15", "Top 25", "All"],
+                    default="Top 15",
+                    key=f"lg_inj_top_{competition_id}",
+                )
+                or "Top 15"
+            )
+
+        scoped = league_injuries
+        if selected_club != "All clubs":
+            scoped = scoped[scoped["club_short_name"] == selected_club]
+        if team_scope != "All teams" and "team_group" in scoped.columns:
+            scoped = scoped[scoped["team_group"] == team_scope]
+
+        max_players = {"Top 15": 15, "Top 25": 25, "All": None}[top_players_choice]
+        include_club = selected_club == "All clubs"
+        subject = competition_name if include_club else selected_club
+        _render_injury_timeline_and_tables(
+            scoped,
+            subject_label=subject,
+            max_players=max_players,
+            include_club=include_club,
+            chart_key=f"lg_inj_swimlane_{competition_id}",
+        )
+
+
+@st.fragment
+def team_view(
+    team_id: int,
+    club_uid: int,
+    club_name: str,
+    save_path: str,
+    league_matches: pd.DataFrame,
+    league_squad_players: pd.DataFrame,
+    competition_id: int,
+):
     team_squad = league_squad_players.query(f"team_id == {team_id}")
     team_squad = team_squad.sort_values("position", key=lambda col: col.map(POSITION_ORDER))
 
@@ -1046,6 +1209,58 @@ def team_view(team_id: int, league_matches: pd.DataFrame, league_squad_players: 
         )
     else:
         st.info("Match stats are not available for the selected metrics in this competition.")
+
+    st.subheader("Injuries")
+    all_injuries = load_all_injuries_df(save_path)
+    club_injuries = (
+        all_injuries[all_injuries["club_uid"] == club_uid].copy()
+        if not all_injuries.empty and "club_uid" in all_injuries.columns
+        else pd.DataFrame()
+    )
+    with st.container(border=True):
+        if club_injuries.empty:
+            st.info(f"No injury records found for {club_name}.")
+        else:
+            if "team_slot" in club_injuries.columns:
+                club_injuries["team_group"] = club_injuries["team_slot"].apply(
+                    lambda v: "First team" if pd.notna(v) and int(v) == 0 else "Reserves / Youth"
+                )
+            else:
+                club_injuries["team_group"] = "First team"
+
+            ic1, ic2 = st.columns([1.2, 1], vertical_alignment="bottom")
+            with ic1:
+                td_scope = (
+                    st.segmented_control(
+                        "Squad group",
+                        options=["First team", "Reserves / Youth", "All teams"],
+                        default="First team",
+                        key=f"td_inj_scope_{competition_id}_{club_uid}",
+                    )
+                    or "First team"
+                )
+            with ic2:
+                td_top = (
+                    st.segmented_control(
+                        "Players shown",
+                        options=["Top 15", "Top 25", "All"],
+                        default="Top 15",
+                        key=f"td_inj_top_{competition_id}_{club_uid}",
+                    )
+                    or "Top 15"
+                )
+
+            scoped_club_inj = (
+                club_injuries[club_injuries["team_group"] == td_scope] if td_scope != "All teams" else club_injuries
+            )
+            max_players = {"Top 15": 15, "Top 25": 25, "All": None}[td_top]
+            _render_injury_timeline_and_tables(
+                scoped_club_inj,
+                subject_label=club_name,
+                max_players=max_players,
+                include_club=False,
+                chart_key=f"td_inj_swimlane_{competition_id}_{club_uid}",
+            )
 
 
 def reset_competition() -> None:
@@ -1168,48 +1383,64 @@ with grid.cell(column_span="all"):
                         # st.toast(f"{st.session_state.detail_view_type}に移動します")
                         return
 
-                    club_comparison, player_comparison, team_detail = st.tabs(
+                    club_comparison, player_comparison, team_detail, injuries_tab = st.tabs(
                         [
                             t.get("navigation.club_stats", "Club Stats"),
                             t.get("navigation.player_stats", "Player Stats"),
                             t.get("navigation.team_details", "Team Details"),
+                            t.get("navigation.injuries", "Injuries"),
                         ],
                         on_change=on_tab_change,
                         key="detail_view_type",
                     )
 
-                    with club_comparison:
-                        st.subheader(":material/analytics: Club stats plots")
-                        scatter_col, savant_col = st.columns([1.15, 1], gap="medium")
-                        with scatter_col.container(border=True, height="stretch"):
-                            league_scatter_panel(club_stats, int(competition_data_id))
-                        with savant_col.container(border=True, height="stretch"):
-                            club_percentile_panel(club_stats, int(competition_data_id))
+                    if club_comparison.open:
+                        with club_comparison:
+                            st.subheader(":material/analytics: Club stats plots")
+                            scatter_col, savant_col = st.columns([1.15, 1], gap="medium")
+                            with scatter_col.container(border=True, height="stretch"):
+                                league_scatter_panel(club_stats, int(competition_data_id))
+                            with savant_col.container(border=True, height="stretch"):
+                                club_percentile_panel(club_stats, int(competition_data_id))
 
-                        with st.container(border=True):
-                            season_trends_panel(
-                                club_stats=club_stats,
-                                table_history=table_history,
-                                xg_history=xg_history,
-                                competition_id=int(competition_data_id),
-                            )
+                            with st.container(border=True):
+                                season_trends_panel(
+                                    club_stats=club_stats,
+                                    table_history=table_history,
+                                    xg_history=xg_history,
+                                    competition_id=int(competition_data_id),
+                                )
 
-                    with player_comparison:
-                        st.subheader(":material/analytics: League player style stats")
-                        player_comparison_panel(
-                            league_squad_players=league_squad_players,
-                            competition_id=int(competition_data_id),
-                        )
-
-                    with team_detail:
-                        click = st.session_state.get(click_key)
-                        if click is not None:
-                            team_id = int(club_stats["team_id"].iloc[click.row])
-                            team_view(
-                                team_id=team_id,
-                                league_matches=league_matches,
+                    if player_comparison.open:
+                        with player_comparison:
+                            st.subheader(":material/analytics: League player style stats")
+                            player_comparison_panel(
                                 league_squad_players=league_squad_players,
                                 competition_id=int(competition_data_id),
                             )
-                        else:
-                            st.info("Click the 'View' button in the league table to see team details.")
+
+                    if team_detail.open:
+                        with team_detail:
+                            click = st.session_state.get(click_key)
+                            if click is not None:
+                                selected_row = club_stats.iloc[click.row]
+                                team_view(
+                                    team_id=int(selected_row["team_id"]),
+                                    club_uid=int(selected_row["club_uid"]),
+                                    club_name=str(selected_row["club_short_name"]),
+                                    save_path=fm_save_path,
+                                    league_matches=league_matches,
+                                    league_squad_players=league_squad_players,
+                                    competition_id=int(competition_data_id),
+                                )
+                            else:
+                                st.info("Click the 'View' button in the league table to see team details.")
+
+                    if injuries_tab.open:
+                        with injuries_tab:
+                            league_injuries_panel(
+                                club_stats=club_stats,
+                                save_path=fm_save_path,
+                                competition_name=competition_name,
+                                competition_id=int(competition_data_id),
+                            )
