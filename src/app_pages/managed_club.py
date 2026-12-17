@@ -6,7 +6,8 @@ from managed_club_stats import (
     build_age_minutes_scatter_figure,
     build_contract_expiry_bar_figure,
     build_finance_trend_figure,
-    build_injury_breakdown_figure,
+    build_injury_summary_table,
+    build_injury_swimlane_figure,
     build_position_depth_bar_figure,
     build_squad_performance_bar_figure,
     build_wage_minutes_scatter_figure,
@@ -419,32 +420,85 @@ if tab_fin_inj.open:
                 st.info("No monthly financial history available for this club.")
 
         with st.container(border=True):
-            st.markdown("#### Club injury log")
+            st.markdown("#### Club injury timeline & summary")
             if injuries_df.empty:
                 st.info("No injury records found for this club.")
             else:
-                inj_fig, inj_alt = build_injury_breakdown_figure(injuries_df)
-                if inj_fig is not None:
+                ic1, ic2 = st.columns([1.2, 1], vertical_alignment="bottom")
+                with ic1:
+                    inj_scope = (
+                        st.segmented_control(
+                            "Injury scope",
+                            options=["Current squad filter", "All club records"],
+                            default="Current squad filter",
+                            key=f"mc_inj_scope_{selected_club_uid}",
+                        )
+                        or "Current squad filter"
+                    )
+                with ic2:
+                    top_players_choice = (
+                        st.segmented_control(
+                            "Players shown",
+                            options=["Top 15", "Top 25", "All"],
+                            default="Top 15",
+                            key=f"mc_inj_top_{selected_club_uid}",
+                        )
+                        or "Top 15"
+                    )
+
+                scoped_injuries = injuries_df
+                if (
+                    inj_scope == "Current squad filter"
+                    and not filtered_squad.empty
+                    and "player_uid" in injuries_df.columns
+                ):
+                    scoped_injuries = injuries_df[injuries_df["player_uid"].isin(set(filtered_squad["uid"]))]
+
+                max_players = {"Top 15": 15, "Top 25": 25, "All": None}[top_players_choice]
+                swim_fig, swim_alt = build_injury_swimlane_figure(scoped_injuries, max_players=max_players)
+                if swim_fig is not None:
                     st.plotly_chart(
-                        inj_fig,
+                        swim_fig,
                         width="stretch",
                         theme="streamlit",
                         config={"displaylogo": False, "scrollZoom": False},
-                        key=f"mc_injuries_{selected_club_uid}",
-                        alt=inj_alt,
+                        key=f"mc_inj_swimlane_{selected_club_uid}",
+                        alt=swim_alt,
                     )
-                inj_cols = [
-                    c
-                    for c in ["date", "player_name", "type_name", "cause", "severity"]
-                    if c in injuries_df.columns and injuries_df[c].notna().any()
-                ]
-                inj_table = (
-                    injuries_df[inj_cols].sort_values("date", ascending=False)
-                    if "date" in inj_cols
-                    else injuries_df[inj_cols]
-                )
-                st.dataframe(
-                    translate_dataframe_columns(inj_table, t),
-                    hide_index=True,
-                    alt=f"{club_title} player injury records",
-                )
+                    st.caption(
+                        "Circle = Training · Diamond = Match · Color & marker size = severity (Slight -> Major). "
+                        "Save injury history spans a rolling ~2-year window."
+                    )
+                else:
+                    st.info("No timestamped injury records match the selected scope.")
+
+                sum_col, log_col = st.columns([1, 1.5], gap="medium")
+                with sum_col:
+                    st.markdown("##### Counted summary")
+                    summary_df = build_injury_summary_table(scoped_injuries)
+                    if not summary_df.empty:
+                        st.dataframe(
+                            translate_dataframe_columns(summary_df, t),
+                            hide_index=True,
+                            alt=f"{club_title} injury counts grouped by cause and severity",
+                        )
+                    else:
+                        st.info("No summary counts available.")
+
+                with log_col:
+                    st.markdown("##### Injury event log")
+                    inj_cols = [
+                        c
+                        for c in ["date", "player_name", "type_name", "cause", "severity"]
+                        if c in scoped_injuries.columns and scoped_injuries[c].notna().any()
+                    ]
+                    inj_table = (
+                        scoped_injuries[inj_cols].sort_values("date", ascending=False)
+                        if "date" in inj_cols
+                        else scoped_injuries[inj_cols]
+                    )
+                    st.dataframe(
+                        translate_dataframe_columns(inj_table, t),
+                        hide_index=True,
+                        alt=f"{club_title} player injury records",
+                    )

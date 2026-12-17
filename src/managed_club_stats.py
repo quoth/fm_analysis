@@ -14,6 +14,7 @@ from theme_palette import (
     POSITION_COLORS,
     PRIMARY,
     REF_LINE,
+    SKY,
     SLATE,
     TEAL,
     TEXT_MUTED,
@@ -665,48 +666,189 @@ def build_finance_trend_figure(finances_df: pd.DataFrame) -> tuple[go.Figure | N
     return fig, alt
 
 
-def build_injury_breakdown_figure(injuries_df: pd.DataFrame) -> tuple[go.Figure | None, str]:
-    """Build a Plotly horizontal bar chart of most common injury types (or cause/severity fallback)."""
+INJURY_SEVERITY_STYLES: dict[str, dict[str, Any]] = {
+    "major": {"label": "Major", "color": CRIMSON, "size": 16, "weight": 4},
+    "moderate": {"label": "Moderate", "color": AMBER, "size": 13, "weight": 3},
+    "minor": {"label": "Minor", "color": SKY, "size": 11, "weight": 2},
+    "slight": {"label": "Slight", "color": "#60A5FA", "size": 9, "weight": 1},
+}
+
+INJURY_CAUSE_STYLES: dict[str, dict[str, str]] = {
+    "in_match": {"label": "Match", "symbol": "diamond"},
+    "in_training": {"label": "Training", "symbol": "circle"},
+}
+
+
+def _clean_injury_history(injuries_df: pd.DataFrame) -> pd.DataFrame:
+    """Filter injury records to HISTORY onset rows with readable cause/severity labels."""
     if injuries_df.empty:
-        return None, "No injury records available"
+        return pd.DataFrame()
+    df = injuries_df.copy()
+    if "kind" in df.columns:
+        hist = df[df["kind"].astype(str).str.lower() == "history"]
+        if not hist.empty:
+            df = hist.copy()
+    return df
 
-    if "type_name" in injuries_df.columns and injuries_df["type_name"].notna().any():
-        labels = injuries_df["type_name"].dropna().astype(str)
-    elif "cause" in injuries_df.columns and injuries_df["cause"].notna().any():
-        cause_clean = injuries_df["cause"].fillna("unknown").astype(str).str.replace("_", " ").str.title()
-        if "severity" in injuries_df.columns and injuries_df["severity"].notna().any():
-            sev_clean = injuries_df["severity"].fillna("").astype(str).str.replace("_", " ").str.title()
-            labels = (cause_clean + " (" + sev_clean + ")").str.replace(" ()", "", regex=False)
-        else:
-            labels = cause_clean
-    else:
-        return None, "No injury breakdown fields available"
 
-    counts = labels.value_counts().head(10)
-    if counts.empty:
-        return None, "No injury records available"
+def build_injury_swimlane_figure(
+    injuries_df: pd.DataFrame,
+    *,
+    max_players: int | None = 15,
+) -> tuple[go.Figure | None, str]:
+    """Build a Plotly Swimlane Event Timeline of per-player injury onset dates, severity, and cause."""
+    df = _clean_injury_history(injuries_df)
+    if df.empty or "date" not in df.columns or "player_name" not in df.columns:
+        return None, "No timestamped injury history available"
 
-    vals_rev = counts.tolist()[::-1]
-    fig = go.Figure(
-        go.Bar(
-            x=vals_rev,
-            y=counts.index.tolist()[::-1],
-            orientation="h",
-            marker=dict(color=CRIMSON),
-            text=vals_rev,
-            textposition="outside",
-            textfont=dict(size=11, color=TEXT_PRIMARY),
-            hovertemplate="<b>%{y}</b>: <b>%{x}</b> cases<extra></extra>",
-        )
+    df = df.dropna(subset=["date", "player_name"]).copy()
+    df["event_date"] = pd.to_datetime(df["date"], errors="coerce")
+    df = df.dropna(subset=["event_date"])
+    if df.empty:
+        return None, "No valid injury dates available"
+
+    df["sev_key"] = df["severity"].fillna("slight").astype(str).str.lower() if "severity" in df.columns else "slight"
+    df["cause_key"] = (
+        df["cause"].fillna("in_training").astype(str).str.lower() if "cause" in df.columns else "in_training"
     )
+    df["sev_weight"] = df["sev_key"].map({k: v["weight"] for k, v in INJURY_SEVERITY_STYLES.items()}).fillna(1)
+    df["sev_label"] = (
+        df["sev_key"]
+        .map({k: v["label"] for k, v in INJURY_SEVERITY_STYLES.items()})
+        .fillna(df["sev_key"].str.replace("_", " ").str.title())
+    )
+    df["cause_label"] = (
+        df["cause_key"]
+        .map({k: v["label"] for k, v in INJURY_CAUSE_STYLES.items()})
+        .fillna(df["cause_key"].str.replace("_", " ").str.title())
+    )
+    df["date_disp"] = df["event_date"].dt.strftime("%Y-%m-%d")
+
+    player_summary = (
+        df.groupby("player_name", as_index=False)
+        .agg(cases=("event_date", "size"), sev_sum=("sev_weight", "sum"), latest=("event_date", "max"))
+        .sort_values(["cases", "sev_sum", "latest"], ascending=[False, False, False])
+    )
+    if max_players is not None:
+        player_summary = player_summary.head(max_players)
+
+    ordered_players = player_summary["player_name"].tolist()
+    count_map = dict(zip(player_summary["player_name"], player_summary["cases"], strict=True))
+    label_map = {name: f"{name} ({int(count_map[name])})" for name in ordered_players}
+    ordered_labels = [label_map[name] for name in ordered_players]
+
+    plot_df = df[df["player_name"].isin(ordered_players)].copy()
+    plot_df["y_label"] = plot_df["player_name"].map(label_map)
+
+    fig = go.Figure()
+    hover_template = (
+        "<b>%{customdata[0]}</b><br>"
+        "Date: <b>%{customdata[1]}</b><br>"
+        "Cause: %{customdata[2]} · Severity: <b>%{customdata[3]}</b><extra></extra>"
+    )
+
+    # Order legend from Major -> Slight, Match -> Training
+    sev_order = list(INJURY_SEVERITY_STYLES.keys())
+    extra_sevs = [s for s in plot_df["sev_key"].unique().tolist() if s not in sev_order]
+    cause_order = list(INJURY_CAUSE_STYLES.keys())
+    extra_causes = [c for c in plot_df["cause_key"].unique().tolist() if c not in cause_order]
+
+    for sev_key in sev_order + extra_sevs:
+        sev_cfg = INJURY_SEVERITY_STYLES.get(sev_key, {"label": sev_key.title(), "color": SLATE, "size": 10})
+        for cause_key in cause_order + extra_causes:
+            sub = plot_df[(plot_df["sev_key"] == sev_key) & (plot_df["cause_key"] == cause_key)]
+            if sub.empty:
+                continue
+            cause_cfg = INJURY_CAUSE_STYLES.get(
+                cause_key, {"label": cause_key.replace("_", " ").title(), "symbol": "circle"}
+            )
+            fig.add_trace(
+                go.Scatter(
+                    x=sub["event_date"],
+                    y=sub["y_label"],
+                    mode="markers",
+                    name=f"{sev_cfg['label']} · {cause_cfg['label']}",
+                    customdata=sub[["player_name", "date_disp", "cause_label", "sev_label"]].to_numpy(),
+                    hovertemplate=hover_template,
+                    marker=dict(
+                        symbol=cause_cfg["symbol"],
+                        size=sev_cfg["size"],
+                        color=sev_cfg["color"],
+                        opacity=0.92,
+                        line=dict(width=1.3, color=WHITE),
+                    ),
+                )
+            )
+
     fig.update_layout(
-        height=max(260, 64 + 28 * len(counts)),
-        margin=dict(l=185, r=36, t=20, b=40),
-        showlegend=False,
-        xaxis=dict(title="Cases", dtick=1, zeroline=False, gridcolor=GRID_LINE),
-        yaxis=dict(zeroline=False),
+        height=max(300, 90 + 28 * len(ordered_labels)),
+        margin=dict(l=170, r=24, t=48, b=46),
+        showlegend=True,
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            xanchor="center",
+            x=0.5,
+            font=dict(size=10, color=TEXT_PRIMARY),
+        ),
+        xaxis=dict(title="Injury date", zeroline=False, showgrid=True, gridcolor=GRID_LINE),
+        yaxis=dict(
+            categoryorder="array",
+            categoryarray=ordered_labels,
+            autorange="reversed",
+            zeroline=False,
+            showgrid=True,
+            gridcolor=GRID_LINE,
+        ),
+        hovermode="closest",
     )
 
-    top_inj = str(counts.index[0])
-    alt = f"Most frequent club injuries ({len(injuries_df)} total records); most common is {top_inj} ({int(counts.iloc[0])})"
+    top_player = ordered_players[0]
+    top_count = int(count_map[top_player])
+    alt = (
+        f"Swimlane injury timeline across {len(ordered_players)} players ({len(plot_df)} injuries); "
+        f"{top_player} has the most injuries ({top_count})"
+    )
     return fig, alt
+
+
+def build_injury_summary_table(injuries_df: pd.DataFrame) -> pd.DataFrame:
+    """Build a counted summary table of injuries grouped by cause and severity."""
+    df = _clean_injury_history(injuries_df)
+    if df.empty:
+        return pd.DataFrame()
+
+    has_cause = "cause" in df.columns and df["cause"].notna().any()
+    has_sev = "severity" in df.columns and df["severity"].notna().any()
+
+    if has_cause and has_sev:
+        summary = (
+            df.assign(
+                cause=df["cause"].fillna("unknown").astype(str).str.replace("_", " ").str.title(),
+                severity=df["severity"].fillna("unknown").astype(str).str.replace("_", " ").str.title(),
+            )
+            .groupby(["cause", "severity"], as_index=False)
+            .size()
+            .rename(columns={"size": "cases"})
+        )
+    elif has_cause:
+        summary = (
+            df.assign(cause=df["cause"].fillna("unknown").astype(str).str.replace("_", " ").str.title())
+            .groupby(["cause"], as_index=False)
+            .size()
+            .rename(columns={"size": "cases"})
+        )
+    elif "type_name" in df.columns and df["type_name"].notna().any():
+        summary = (
+            df.dropna(subset=["type_name"])
+            .groupby(["type_name"], as_index=False)
+            .size()
+            .rename(columns={"size": "cases"})
+        )
+    else:
+        return pd.DataFrame()
+
+    total = int(summary["cases"].sum())
+    summary["share_pct"] = (summary["cases"] / max(total, 1) * 100.0).round(1)
+    return summary.sort_values("cases", ascending=False).reset_index(drop=True)
