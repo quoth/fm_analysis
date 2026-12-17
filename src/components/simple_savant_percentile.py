@@ -31,7 +31,7 @@ def savant_bar(percentile):
             y=metrics,
             orientation="h",
             marker=dict(color="#f0f0f0", line=dict(width=0)),
-            width=0.25,
+            width=0.7,
             hoverinfo="none",
             showlegend=False,
         )
@@ -44,7 +44,7 @@ def savant_bar(percentile):
             y=metrics,
             orientation="h",
             marker=dict(color=colors, line=dict(width=0)),
-            width=0.25,
+            width=0.7,
             hoverinfo="none",
             showlegend=False,
         )
