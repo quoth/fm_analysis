@@ -560,7 +560,12 @@ if tab_report.open:
 
         report_df = filtered_squad[report_cols].copy().round(2)
         report_df = report_df.merge(
-            season_stats_df, how="left", left_on="uid", right_on="player_uid", suffixes=("", "_season"), validate="1:1"
+            season_stats_df,
+            how="left",
+            left_on="uid",
+            right_on="player_uid",
+            suffixes=("", "_season"),
+            validate="one_to_many",
         )
         report_df = report_df.drop(
             columns=[
@@ -575,7 +580,6 @@ if tab_report.open:
                 "substitute_appearances_season",
                 "minutes_season",
                 "average_rating_season",
-                "kind",
                 "team_id",
                 "rated_appearances_season",
                 "goals_season",
