@@ -2,7 +2,6 @@ import fmsave
 import pandas as pd
 import streamlit as st
 
-from components.simple_savant_percentile import savant_bar
 from managed_club_stats import (
     build_age_minutes_scatter_figure,
     build_contract_expiry_bar_figure,
@@ -30,7 +29,9 @@ def load_managed_clubs_df(save_path: str) -> pd.DataFrame:
 @st.cache_data(max_entries=8, show_spinner="Loading clubs...")
 def load_preview_clubs_df(save_path: str) -> pd.DataFrame:
     career_save = open_career_save(save_path)
-    clubs = career_save.clubs().to_pandas()
+    # Filter to men's clubs only for preview, as the managed club dashboard is designed for men's football.
+    # Note: Career saves clubs() does not work with where() for gender filtering, so we use pandas query instead.
+    clubs = career_save.clubs().to_pandas().query("gender == 'men'")
     if clubs.empty:
         return pd.DataFrame()
     cols = [c for c in ["uid", "name", "short_name", "reputation", "last_league_position"] if c in clubs.columns]
